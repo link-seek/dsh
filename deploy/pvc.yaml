@@ -1,0 +1,30 @@
+# DSH 自有持久卷：workspace 与会话/设置/凭据分开；Longhorn RWX 避免 Recreate 时挂载卡 Pending。
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dsh-work
+  namespace: dsh-xieyucheng
+  labels:
+    app.kubernetes.io/name: dsh
+    app.kubernetes.io/instance: dsh-xieyucheng
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dsh-data
+  namespace: dsh-xieyucheng
+  labels:
+    app.kubernetes.io/name: dsh
+    app.kubernetes.io/instance: dsh-xieyucheng
+spec:
+  accessModes: ["ReadWriteMany"]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,49 @@
+# Secret 同步：共享 platform-opencode-xieyucheng 项目的只读 viewer（独立身份/独立 ns）。
+# 读取平台现有 LITELLM_API_KEY / COROUTER_API_KEY 等；真值只在 Infisical / 集群 Secret，不进仓库。
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalConnection
+metadata:
+  name: infisical
+  namespace: dsh-xieyucheng
+spec:
+  address: http://infisical.infisical.svc.cluster.local:8080
+---
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalAuth
+metadata:
+  name: reader
+  namespace: dsh-xieyucheng
+spec:
+  infisicalConnectionRef:
+    name: infisical
+    namespace: dsh-xieyucheng
+  method: kubernetes
+  kubernetes:
+    identityIdRef:
+      name: infisical-identity-dsh-xieyucheng
+      namespace: dsh-xieyucheng
+      key: identityId
+    serviceAccountRef:
+      name: infisical-reader-dsh-xieyucheng
+      namespace: dsh-xieyucheng
+---
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalStaticSecret
+metadata:
+  name: dsh-xieyucheng-env
+  namespace: dsh-xieyucheng
+spec:
+  infisicalAuthRef:
+    name: reader
+    namespace: dsh-xieyucheng
+  syncOptions:
+    refreshInterval: 30s
+  sources:
+    - projectSlug: platform-opencode-xieyucheng
+      environmentSlug: prod
+      secretPath: /
+  targets:
+    - name: dsh-xieyucheng-env
+      namespace: dsh-xieyucheng
+      kind: Secret
+      creationPolicy: Orphan

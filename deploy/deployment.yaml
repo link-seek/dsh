@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dsh
+  namespace: dsh-xieyucheng
+  labels:
+    app: dsh
+    app.kubernetes.io/name: dsh
+    app.kubernetes.io/instance: dsh-xieyucheng
+    app.kubernetes.io/part-of: dsh
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dsh
+  template:
+    metadata:
+      labels:
+        app: dsh
+        app.kubernetes.io/name: dsh
+        app.kubernetes.io/instance: dsh-xieyucheng
+        app.kubernetes.io/part-of: dsh
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values:
+                      - host-192-168-1-76
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node.link-seek/size
+                    operator: NotIn
+                    values:
+                      - small
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: dsh
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: dsh
+          # digest pin：0.4.0-rc.2，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:25e53e77b5c139e24e3941fcf9b8ff1d861d3e02a86f995418376cbb7923babe
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: DSH_HOME
+              value: /data/dsh
+            - name: DSH_TELEMETRY_MODE
+              value: DISABLED
+            - name: COROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: COROUTER_API_KEY
+            - name: LITELLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: LITELLM_API_KEY
+          ports:
+            - name: http
+              containerPort: 3080
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: 3080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 3080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+          resources:
+            limits:
+              cpu: "2"
+              memory: 4Gi
+            requests:
+              cpu: 250m
+              memory: 1Gi
+          volumeMounts:
+            - name: work
+              mountPath: /workspace
+            - name: data
+              mountPath: /data/dsh
+      volumes:
+        - name: work
+          persistentVolumeClaim:
+            claimName: dsh-work
+        - name: data
+          persistentVolumeClaim:
+            claimName: dsh-data
