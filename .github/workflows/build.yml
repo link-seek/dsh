@@ -1,0 +1,84 @@
+name: build
+
+# 构建 DSH 镜像并推 SWR；输出 digest 用于 deploy/deployment.yaml pin。
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - entrypoint.sh
+      - config/**
+      - .github/workflows/build.yml
+  workflow_dispatch:
+    inputs:
+      dsh_version:
+        description: "@deepseek-ai/dsh npm version (默认读 Dockerfile ARG)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REG: swr.cn-north-9.myhuaweicloud.com
+      IMAGE: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: resolve version
+        id: ver
+        run: |
+          set -euo pipefail
+          V="${{ inputs.dsh_version }}"
+          if [ -z "$V" ]; then
+            V="$(awk -F= '/^ARG DSH_VERSION=/{print $2}' Dockerfile)"
+          fi
+          [ -n "$V" ] || { echo "FAIL: 无法确定 DSH_VERSION"; exit 1; }
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "DSH_VERSION=$V" >> "$GITHUB_ENV"
+          echo "dsh version: $V"
+      - name: login SWR
+        env:
+          SWR_LOGIN_USER: ${{ secrets.SWR_LOGIN_USER }}
+          SWR_LOGIN_PASS: ${{ secrets.SWR_LOGIN_PASS }}
+        run: |
+          set -euo pipefail
+          echo "$SWR_LOGIN_PASS" | docker login "$REG" -u "$SWR_LOGIN_USER" --password-stdin
+      - name: build + config smoke
+        env:
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker build --build-arg "DSH_VERSION=$V" -t "$IMAGE:$V" -t "$IMAGE:latest" .
+          docker run --rm --entrypoint dsh "$IMAGE:$V" --version
+          docker run --rm --entrypoint sh "$IMAGE:$V" -c '
+            set -eu
+            mkdir -p /tmp/dsh
+            cp /etc/dsh/cordis.patch.yml /tmp/dsh/cordis.patch.yml
+            DSH_HOME=/tmp/dsh dsh web --dump-config > /tmp/dump.yml
+            grep -q "llm-pi-ai-corouter" /tmp/dump.yml
+            grep -q "corouter" /tmp/dump.yml
+            grep -q "agent-default-model" /tmp/dump.yml
+            echo CONFIG_SMOKE_OK
+          '
+      - name: push
+        env:
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$V"
+          docker push "$IMAGE:latest"
+          digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$V" | cut -d@ -f2)"
+          echo "digest=$digest"
+          echo "### image digest" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

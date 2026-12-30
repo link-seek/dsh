@@ -1,0 +1,48 @@
+# 部署管理的 DSH home-level patch（$DSH_HOME/cordis.patch.yml）。
+# 注意：entrypoint 每次启动会从镜像 /etc/dsh/cordis.patch.yml 覆盖本文件；
+# 这里只放 provider 路由与默认模型，UI 写入的 profile patch 在 $DSH_HOME/profiles/web/ 下不受影响。
+- id: agent-default-model
+  config:
+    provider: corouter
+    model: deepseek-v4.1-flash-eco
+- insert:
+    - id: llm-pi-ai-corouter
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: corouter
+        displayName: Corouter Gateway
+        apiKeyEnv: COROUTER_API_KEY
+        api: openai-completions
+        baseURL: http://opendesign-go-policy.gateway.svc.cluster.local:14003/v1
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        defaultContextWindow: 1048000
+        defaultMaxTokens: 393216
+        models:
+          - id: deepseek-v4.1-flash-eco
+            name: DeepSeek V4.1 Flash Eco
+            contextWindow: 1048000
+            maxTokens: 393216
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 1048000
+            maxTokens: 393216
+    - id: llm-pi-ai-litellm
+      name: '@deepseek-ai/dsh-llm-pi-ai/provider'
+      config:
+        provider: litellm
+        displayName: LiteLLM Gateway
+        apiKeyEnv: LITELLM_API_KEY
+        api: openai-completions
+        baseURL: http://opencode-go-policy.gateway.svc.cluster.local:14002/v1
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        defaultContextWindow: 1048000
+        defaultMaxTokens: 393216
+        models:
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash (LiteLLM)
+            contextWindow: 1048000
+            maxTokens: 393216
