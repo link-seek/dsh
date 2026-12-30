@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dsh-xieyucheng
+  labels:
+    app.kubernetes.io/part-of: dsh
+    app.kubernetes.io/instance: dsh-xieyucheng
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: infisical-reader-dsh-xieyucheng
+  namespace: dsh-xieyucheng
+  labels:
+    app.kubernetes.io/part-of: dsh
+    app.kubernetes.io/instance: dsh-xieyucheng

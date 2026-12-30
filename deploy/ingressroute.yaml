@@ -1,0 +1,44 @@
+# 入口：dsh.xieyucheng.top → Traefik（ali-sz，HTTPS）→ Service dsh:3080。
+# DSH 监听 Pod IP:3080，明文 HTTP 只在集群内；TLS 在 IngressRoute 边缘终止，必须保留 Host（默认行为）。
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: dsh-xieyucheng
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: dsh
+  namespace: dsh-xieyucheng
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`dsh.xieyucheng.top`)
+      services:
+        - name: dsh
+          port: 3080
+  tls: {}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: dsh-web
+  namespace: dsh-xieyucheng
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: Host(`dsh.xieyucheng.top`)
+      middlewares:
+        - name: redirect-https
+      services:
+        - name: dsh
+          port: 3080
