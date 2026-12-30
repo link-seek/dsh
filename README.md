@@ -7,7 +7,9 @@ DeepSeek Harness (DSH) 试用实例：镜像构建 + Kubernetes 部署清单（c
 - 模型：自定义 Provider 走自家脱敏网关
   - `corouter` → `opendesign-go-policy.gateway:14003/v1`（主模型 `deepseek-v4.1-flash-eco`）
   - `litellm` → `opencode-go-policy.gateway:14002/v1`
-- Secret：`dsh-xieyucheng-env` 由 Infisical Operator 从 `platform-opencode-xieyucheng` 同步（只引用 key，值不进仓库）
+- Secret：`dsh-xieyucheng-env`（试用期由 `dsh-xieyucheng-agent` 从同源 env 值手工播种；本 ns 临时 Role/RoleBinding `dsh-trial-secret-writer` 只允许写 Secret）
+  - 原计划 Infisical 同步：`deploy/infisical.yaml` 已备好，但 2026-12-30 Talos CA 轮换后 `infisical` 仓的 `TALOSCONFIG_B64` 未更新，`iac` workflow 卡在 talosctl kubeconfig；更新该仓 secret 后可切回并收回 RBAC
+- 镜像仓库 `link-seek/dsh` 已设为公开（Pod 内无 `swr-pull`；manifests 仓库仍私有，Flux 用 `swr-creds`）
 - 认证：DSH 自带启动 URL token（每次重启变化，从 Pod 日志取）+ 签名会话 cookie；试用期不加额外入口认证
 - 版本：DSH 仍是 developer preview，镜像按 `@deepseek-ai/dsh` 版本 + digest pin；升级 = 改 `Dockerfile` 的 `ARG DSH_VERSION` / 重新 build 后更新 `deploy/deployment.yaml` 的 digest
 
