@@ -22,9 +22,6 @@ spec:
         app.kubernetes.io/name: dsh
         app.kubernetes.io/instance: dsh-xieyucheng
         app.kubernetes.io/part-of: dsh
-      annotations:
-        # 触发一次滚动，让 Pod 重新读取 Infisical 同步后的 dsh-xieyucheng-env。
-        dsh.link-seek/config-revision: "2026-12-31-infisical"
     spec:
       automountServiceAccountToken: false
       affinity:
@@ -75,6 +72,53 @@ spec:
           volumeMounts:
             - name: tools
               mountPath: /opt/dsh-tools
+        # 把会被 DSH subprocess 环境 scrub 掉的 TOKEN/KEY/SECRET 落成工具配置文件。
+        # dsh-subprocess-local 会丢弃 *TOKEN*/*KEY*/*SECRET*/*PASSWORD* 变量，
+        # 所以 gh/kubectl/talosctl/ssh 不能靠 env，必须读文件。
+        - name: credentials
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              umask 077
+              mkdir -p /data/dsh/credentials/gh /data/dsh/credentials/ssh
+              chmod 700 /data/dsh/credentials /data/dsh/credentials/gh /data/dsh/credentials/ssh
+              if [ -n "${GH_TOKEN:-}" ]; then
+                printf 'github.com:\n    user: %s\n    oauth_token: %s\n    git_protocol: https\n' \
+                  "${GH_USER:-xieyucheng123}" "$GH_TOKEN" > /data/dsh/credentials/gh/hosts.yml
+                chmod 600 /data/dsh/credentials/gh/hosts.yml
+              fi
+              if [ -n "${V100_SSH_KEY:-}" ]; then
+                printf '%s\n' "$V100_SSH_KEY" > /data/dsh/credentials/ssh/id_v100
+                chmod 600 /data/dsh/credentials/ssh/id_v100
+              fi
+          env:
+            - name: GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: GH_TOKEN
+                  optional: true
+            - name: GH_USER
+              value: xieyucheng123
+            - name: V100_SSH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: V100_SSH_KEY
+                  optional: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data/dsh
         # 部署后逐工具冒烟：和 OpenCode 的 goss/fine-test 同思路，
         # 用同一份 tests/pod-smoke.sh；凭据/egress 只 WARN，工具/bwrap 硬失败。
         - name: tools-smoke
@@ -160,9 +204,10 @@ spec:
               value: /usr/lib/node_modules
             - name: DSH_AGENTS_HOME
               value: /workspace/.agents
-            # bwrap 只允许 /workspace 和 /tmp 写；工具配置/缓存全部移到可写区。
+            # 工具缓存放 /workspace；敏感 env 会被 DSH 子进程 scrub，
+            # 所以 gh/ssh 读 credentials initContainer 落盘的文件。
             - name: GH_CONFIG_DIR
-              value: /tmp/gh
+              value: /data/dsh/credentials/gh
             - name: npm_config_cache
               value: /workspace/.cache/npm
             - name: PNPM_HOME
@@ -178,7 +223,7 @@ spec:
             - name: TALOSCONFIG
               value: /etc/dsh-talos/config
             - name: TSSH_KEY
-              value: /etc/dsh-keys/id_hw21
+              value: /data/dsh/credentials/ssh/id_v100
             - name: BROWSER_CDP_URL
               value: ws://browserless.gateway.svc.cluster.local:3000/chromium
             - name: MAIL_DEFAULT_TO
@@ -189,6 +234,12 @@ spec:
                 secretKeyRef:
                   name: dsh-xieyucheng-env
                   key: GH_TOKEN
+                  optional: true
+            - name: V100_SSH_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: V100_SSH_KEY
                   optional: true
             - name: DEEPSEEK_API_KEY
               valueFrom:
