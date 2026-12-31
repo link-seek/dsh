@@ -92,7 +92,7 @@ spec:
             - name: GH_CONFIG_DIR
               value: /tmp/gh
             - name: BROWSER_CDP_URL
-              value: ws://browserless.opencode-xieyucheng.svc.cluster.local:3000/chromium
+              value: ws://browserless.gateway.svc.cluster.local:3000/chromium
             - name: KUBECONFIG
               value: /etc/dsh-kube/config
             - name: TALOSCONFIG
@@ -177,7 +177,7 @@ spec:
             - name: TSSH_KEY
               value: /etc/dsh-keys/id_hw21
             - name: BROWSER_CDP_URL
-              value: ws://browserless.opencode-xieyucheng.svc.cluster.local:3000/chromium
+              value: ws://browserless.gateway.svc.cluster.local:3000/chromium
             - name: MAIL_DEFAULT_TO
               value: 122306789@qq.com
             # 以下密钥全部 optional：先让 Pod 起来，再按需 seed 到 dsh-xieyucheng-env。
@@ -359,6 +359,10 @@ spec:
             - name: tests
               mountPath: /opt/dsh-tests
               readOnly: true
+            - name: agent-env
+              mountPath: /data/dsh/AGENTS.md
+              subPath: AGENTS.md
+              readOnly: true
       volumes:
         - name: work
           persistentVolumeClaim:
@@ -400,3 +404,6 @@ spec:
         - name: tests
           configMap:
             name: dsh-tests
+        - name: agent-env
+          configMap:
+            name: dsh-agent-env
