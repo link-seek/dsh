@@ -98,14 +98,13 @@ spec:
                     printf '%s' "$V100_SSH_KEY" | base64 -d > /data/dsh/credentials/ssh/id_v100 ;;
                 esac
                 chmod 600 /data/dsh/credentials/ssh/id_v100
-                cat > /data/dsh/credentials/bin/tssh <<'EOF'
-#!/bin/sh
-# DSH scrub 会移除 TSSH_KEY（名字含 KEY），这里用文件路径固定 id_v100。
-case "$*" in
-  *"-i "*) exec /usr/local/bin/tssh "$@" ;;
-  *) exec /usr/local/bin/tssh -i /data/dsh/credentials/ssh/id_v100 "$@" ;;
-esac
-EOF
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  '# DSH scrub 会移除 TSSH_KEY（名字含 KEY），这里用文件路径固定 id_v100。' \
+                  'case "$*" in' \
+                  '  *"-i "*) exec /usr/local/bin/tssh "$@" ;;' \
+                  '  *) exec /usr/local/bin/tssh -i /data/dsh/credentials/ssh/id_v100 "$@" ;;' \
+                  'esac' > /data/dsh/credentials/bin/tssh
                 chmod 755 /data/dsh/credentials/bin/tssh
               fi
           env:
