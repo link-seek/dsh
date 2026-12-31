@@ -67,7 +67,12 @@ else
 fi
 if [ -n "${BROWSER_CDP_URL:-}" ]; then
   echo "BROWSER_CDP_URL=$BROWSER_CDP_URL"
-  curl -fsS -m 5 "${BROWSER_CDP_URL%/chromium}/json/version" >/dev/null 2>&1 || warn "browserless CDP endpoint not reachable"
+  H="${BROWSER_CDP_URL%/chromium}/json/version"
+  case "$H" in
+    ws://*) H="http://${H#ws://}" ;;
+    wss://*) H="https://${H#wss://}" ;;
+  esac
+  curl -fsS -m 5 "$H" >/dev/null 2>&1 || warn "browserless CDP endpoint not reachable"
 else
   warn "BROWSER_CDP_URL not set; agent-browser will not connect"
 fi

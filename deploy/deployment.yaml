@@ -53,7 +53,8 @@ spec:
         # 静态 CLI 工具层：gh/kubectl/flux/talosctl/hcloud/aliyun/tailscale/tssh。
         # 工具升版只重建 dsh-tools-bin，不重建 dsh 主镜像。
         - name: tools
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh-tools-bin:latest
+          # digest pin：v2026.12.31，见 build-tools / build-to-swr 输出；升版只改这一行。
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh-tools-bin@sha256:fbaf186aaef717487bdd00c2ed21790cf72e04cd86fb6fd3db7cec894e6051fa
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "cp -a /tools/. /opt/dsh-tools/"]
           resources:
