@@ -8,6 +8,8 @@ on:
       - Dockerfile
       - entrypoint.sh
       - config/**
+      - scripts/**
+      - tests/**
       - .github/workflows/build.yml
   workflow_dispatch:
     inputs:
@@ -27,7 +29,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       REG: swr.cn-north-9.myhuaweicloud.com
       IMAGE: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh
@@ -69,6 +71,9 @@ jobs:
             grep -q "agent-default-model" /tmp/dump.yml
             echo CONFIG_SMOKE_OK
           '
+          docker run --rm \
+            -v "$PWD/tests:/tests:ro" \
+            --entrypoint sh "$IMAGE:$V" /tests/runtime-smoke.sh
       - name: push
         env:
           V: ${{ steps.ver.outputs.version }}

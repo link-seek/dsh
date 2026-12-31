@@ -16,18 +16,44 @@ DeepSeek Harness (DSH) 试用实例：镜像构建 + Kubernetes 部署清单（c
 ## 目录
 
 ```
-Dockerfile                      # ubuntu 24.04 + Node 24 + @deepseek-ai/dsh
+Dockerfile                      # ubuntu 24.04 + Node 24 + @deepseek-ai/dsh + 运行时工具
+tools/Dockerfile                # dsh-tools-bin：gh/kubectl/flux/talosctl/hcloud/aliyun/tailscale/tssh
 entrypoint.sh                   # 写 home patch + 启动 dsh web
 config/cordis.patch.yml         # home-level provider 配置（烘进镜像，启动时同步到 $DSH_HOME）
+scripts/                        # send-mail / fetch-mail / md2html / tssh（与 opencode-tools 同源）
+tests/runtime-smoke.sh          # 构建期镜像冒烟（build.yml 里 docker run）
+tests/pod-smoke.sh              # 部署后 Pod 冒烟（含 bwrap/egress/凭据检查）
 deploy/                         # Kustomize 清单：namespace/PVC/Deployment/Service/IngressRoute/Infisical CR
-.github/workflows/build.yml     # 构建并推 SWR，输出 digest
+.github/workflows/build.yml     # 构建并推 dsh 主镜像，输出 digest
+.github/workflows/build-tools.yml # 构建并推 dsh-tools-bin，输出 digest
 .github/workflows/publish.yml   # 把 deploy/ 推成 OCI manifests artifact（Flux catalog 拉取）
 ```
+
+## 工具与变量（日常用）
+
+静态 CLI 在 `dsh-tools-bin`，由 `deploy/deployment.yaml` 的 initContainer 拷到 `/opt/dsh-tools`；运行时工具（python-pptx、LibreOffice、wrangler、agent-browser、oci、markitdown、send-mail 等）在 dsh 主镜像。加静态工具只重建 tools 镜像；升级 dsh 只重建主镜像。
+
+`dsh-xieyucheng-env` 里按需 seed（全部 optional，缺失时 Pod 仍能起，对应工具报错）：
+
+```text
+GH_TOKEN DEEPSEEK_API_KEY
+SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS SMTP_FROM
+IMAP_HOST IMAP_PORT IMAP_USER IMAP_PASS
+CLOUDFLARE_API_TOKEN CF_AI_TOKEN
+HCLOUD_AK HCLOUD_SK
+ALIBABACLOUD_ACCESS_KEY_ID ALIBABACLOUD_ACCESS_KEY_SECRET
+OCI_CLI_USER OCI_CLI_TENANCY OCI_CLI_FINGERPRINT OCI_CLI_KEY_CONTENT OCI_CLI_REGION
+```
+
+可选 Secret：`dsh-kubeconfig`（key `config`）、`dsh-talosconfig`（key `config`）、`dsh-ssh-keys`（私钥文件）。`BROWSER_CDP_URL` 默认指向 `browserless.opencode-xieyucheng.svc`。
+
+构建期冒烟由 `tests/runtime-smoke.sh` 覆盖；部署后在 DSH UI Bash 里跑 `sh tests/pod-smoke.sh`（或拷到容器里跑），会检查静态 CLI、Office/Node 库、bwrap 和 egress。`bwrap` 失败说明 Pod 的用户命名空间被禁，不能只看工具装没装。
 
 ## 交付链
 
 ```
-push main（镜像文件）→ build.yml → swr.../link-seek/dsh:<DSH_VERSION> + :latest + digest
+push main（Dockerfile/scripts/tests）→ build.yml → swr.../link-seek/dsh:<DSH_VERSION> + :latest + digest
+push main（tools/**）→ build-tools.yml → swr.../link-seek/dsh-tools-bin:<tag> + :latest + digest
 push main（deploy/**）→ publish.yml → oci://swr.../link-seek/dsh-manifests:latest
 k8s-platform/clusters/prod/catalog/dsh.yaml → Flux OCIRepository/Kustomization → 对账
 ```
