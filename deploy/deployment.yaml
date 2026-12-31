@@ -74,8 +74,8 @@ spec:
               mountPath: /opt/dsh-tools
       containers:
         - name: dsh
-          # digest pin：0.4.0-rc.2，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:c24fad633fdc8ad41698ed8fd95f7dff0353e6c8017dc6804bec5ae76c27a38b
+          # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_IP
