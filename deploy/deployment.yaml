@@ -83,16 +83,30 @@ spec:
             - |
               set -eu
               umask 077
-              mkdir -p /data/dsh/credentials/gh /data/dsh/credentials/ssh
-              chmod 700 /data/dsh/credentials /data/dsh/credentials/gh /data/dsh/credentials/ssh
+              mkdir -p /data/dsh/credentials/gh /data/dsh/credentials/ssh /data/dsh/credentials/bin
+              chmod 700 /data/dsh/credentials /data/dsh/credentials/gh /data/dsh/credentials/ssh /data/dsh/credentials/bin
               if [ -n "${GH_TOKEN:-}" ]; then
                 printf 'github.com:\n    user: %s\n    oauth_token: %s\n    git_protocol: https\n' \
                   "${GH_USER:-xieyucheng123}" "$GH_TOKEN" > /data/dsh/credentials/gh/hosts.yml
                 chmod 600 /data/dsh/credentials/gh/hosts.yml
               fi
               if [ -n "${V100_SSH_KEY:-}" ]; then
-                printf '%s\n' "$V100_SSH_KEY" > /data/dsh/credentials/ssh/id_v100
+                case "$V100_SSH_KEY" in
+                  *"BEGIN OPENSSH PRIVATE KEY"*|*"BEGIN RSA PRIVATE KEY"*|*"BEGIN EC PRIVATE KEY"*)
+                    printf '%s\n' "$V100_SSH_KEY" > /data/dsh/credentials/ssh/id_v100 ;;
+                  *)
+                    printf '%s' "$V100_SSH_KEY" | base64 -d > /data/dsh/credentials/ssh/id_v100 ;;
+                esac
                 chmod 600 /data/dsh/credentials/ssh/id_v100
+                cat > /data/dsh/credentials/bin/tssh <<'EOF'
+#!/bin/sh
+# DSH scrub 会移除 TSSH_KEY（名字含 KEY），这里用文件路径固定 id_v100。
+case "$*" in
+  *"-i "*) exec /usr/local/bin/tssh "$@" ;;
+  *) exec /usr/local/bin/tssh -i /data/dsh/credentials/ssh/id_v100 "$@" ;;
+esac
+EOF
+                chmod 755 /data/dsh/credentials/bin/tssh
               fi
           env:
             - name: GH_TOKEN
@@ -193,7 +207,7 @@ spec:
                   key: LITELLM_API_KEY
             # 静态工具层在前；其余是 Ubuntu 默认 PATH。
             - name: PATH
-              value: "/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+              value: "/data/dsh/credentials/bin:/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             - name: TZ
               value: Asia/Shanghai
             - name: LANG
