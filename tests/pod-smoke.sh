@@ -86,11 +86,11 @@ done
 
 echo "== egress =="
 for u in https://github.com https://registry.npmjs.org https://api.deepseek.com; do
-  if curl -fsS -m 8 -o /dev/null "$u"; then
-    echo "OK $u"
-  else
-    warn "cannot reach $u"
-  fi
+  code="$(curl -sS -m 8 -o /dev/null -w '%{http_code}' "$u" 2>/dev/null || true)"
+  case "$code" in
+    000|"") warn "cannot reach $u" ;;
+    *) echo "OK $u (HTTP $code)" ;;
+  esac
 done
 
 echo "POD_SMOKE_DONE"
