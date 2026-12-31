@@ -8,6 +8,12 @@ configMapGenerator:
       - tests/pod-smoke.sh
     options:
       disableNameSuffixHash: true
+  # 用户级 AGENTS.md：让 agent 知道自己在 K8s Pod 里，而不是宿主机。
+  - name: dsh-agent-env
+    files:
+      - AGENTS.md
+    options:
+      disableNameSuffixHash: true
 resources:
   - namespace.yaml
   - pvc.yaml
