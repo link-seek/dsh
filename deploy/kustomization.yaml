@@ -17,7 +17,6 @@ configMapGenerator:
 resources:
   - namespace.yaml
   - pvc.yaml
-  - rbac-trial.yaml
   - service.yaml
   - deployment.yaml
   - ingressroute.yaml
