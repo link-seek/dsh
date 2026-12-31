@@ -75,7 +75,7 @@ spec:
         # 部署后逐工具冒烟：和 OpenCode 的 goss/fine-test 同思路，
         # 用同一份 tests/pod-smoke.sh；凭据/egress 只 WARN，工具/bwrap 硬失败。
         - name: tools-smoke
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "sh /opt/dsh-tests/pod-smoke.sh"]
           envFrom:
@@ -117,7 +117,7 @@ spec:
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_IP
