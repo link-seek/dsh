@@ -26,6 +26,8 @@ RUN npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" "pnpm@${PNPM_VERSION}" \
     && pnpm --version
 
 COPY config/cordis.patch.yml /etc/dsh/cordis.patch.yml
+COPY config/ssh_config /etc/dsh/ssh_config
+COPY config/known_hosts /etc/dsh/known_hosts
 COPY entrypoint.sh /usr/local/bin/dsh-entrypoint
 RUN chmod +x /usr/local/bin/dsh-entrypoint
 

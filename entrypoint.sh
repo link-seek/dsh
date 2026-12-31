@@ -9,6 +9,16 @@ mkdir -p "$DSH_HOME" /workspace
 # 部署侧管理的 home-level patch（provider + 默认模型）；每次启动刷新，避免 PVC 旧配置漂移。
 cp /etc/dsh/cordis.patch.yml "$DSH_HOME/cordis.patch.yml"
 
+# GitHub SSH（deploy key 私钥由 Secret dsh-github-ssh 挂到 /etc/dsh-ssh/id_ed25519）。
+# DSH Bash 沙箱会遮住 /root，SSH config / known_hosts / git 配置全部走 /etc。
+if [ -f /etc/dsh-ssh/id_ed25519 ]; then
+  chmod 600 /etc/dsh-ssh/id_ed25519 2>/dev/null || true
+fi
+git config --system user.name "DSH Agent"
+git config --system user.email "dsh-agent@users.noreply.github.com"
+git config --system init.defaultBranch main
+git config --system core.sshCommand "ssh -F /etc/dsh/ssh_config -o IdentitiesOnly=yes"
+
 if [ ! -d /workspace/.git ]; then
   git init -b main /workspace >/dev/null 2>&1 || true
   git -C /workspace config user.name dsh >/dev/null 2>&1 || true
