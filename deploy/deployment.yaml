@@ -77,6 +77,9 @@ spec:
         - name: tools-smoke
           image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
           imagePullPolicy: IfNotPresent
+          securityContext:
+            seccompProfile:
+              type: Unconfined
           command: ["/bin/sh", "-c", "sh /opt/dsh-tests/pod-smoke.sh"]
           envFrom:
             - secretRef:
@@ -119,6 +122,10 @@ spec:
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
           image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
           imagePullPolicy: IfNotPresent
+          securityContext:
+            # bwrap 需要 unshare/mount；RuntimeDefault 会挡住，先测试 Unconfined。
+            seccompProfile:
+              type: Unconfined
           env:
             - name: POD_IP
               valueFrom:
