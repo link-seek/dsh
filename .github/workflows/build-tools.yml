@@ -7,7 +7,6 @@ on:
     branches: [main]
     paths:
       - tools/**
-      - scripts/tssh.sh
       - .github/workflows/build-tools.yml
   workflow_dispatch:
     inputs:
@@ -61,7 +60,7 @@ jobs:
           docker build -f tools/Dockerfile -t "$IMAGE:$T" -t "$IMAGE:latest" .
           docker run --rm --entrypoint sh "$IMAGE:$T" -c '
             set -eu
-            for t in gh kubectl flux talosctl hcloud aliyun tailscale tailscaled tssh; do
+            for t in gh kubectl flux talosctl hcloud aliyun tailscale tailscaled; do
               test -x "/tools/$t" || { echo "missing /tools/$t"; exit 1; }
             done
             /tools/gh --version
@@ -69,7 +68,6 @@ jobs:
             /tools/flux --version
             /tools/talosctl version --client
             /tools/tailscale version
-            /tools/tssh --help >/dev/null
             printf "y\n" | /tools/hcloud version
             /tools/aliyun --version
             echo TOOLS_SMOKE_OK

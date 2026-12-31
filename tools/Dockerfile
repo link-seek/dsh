@@ -76,9 +76,7 @@ RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=a
     install -m 0755 "/tmp/tailscale_${TAILSCALE_VERSION}_${A}/tailscaled" /out/tailscaled; \
     rm -rf /tmp/tailscale.tgz "/tmp/tailscale_${TAILSCALE_VERSION}_${A}"
 
-# tssh：仓内脚本（key-only SSH 包装；依赖主镜像的 /bin/sh 与 ssh）
-COPY scripts/tssh.sh /out/tssh
-RUN chmod 0755 /out/tssh
+# tssh 是依赖 ssh 的 shell 包装，放主镜像 /usr/local/bin，不进静态工具层。
 
 # 构建期冒烟：每个二进制都要能跑（scratch 里没法跑，所以在 builder 里验）
 RUN set -eux; \
@@ -87,7 +85,6 @@ RUN set -eux; \
     /out/flux --version; \
     /out/talosctl version --client; \
     /out/tailscale version; \
-    /out/tssh --help >/dev/null; \
     printf 'y\n' | /out/hcloud version; \
     /out/aliyun --version
 
