@@ -52,7 +52,7 @@ spec:
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:0df5040fd3fe1c504b4fa1d2937ad962de569a341d7b3bb8a381b34ab8471a4c
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:c24fad633fdc8ad41698ed8fd95f7dff0353e6c8017dc6804bec5ae76c27a38b
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_IP
