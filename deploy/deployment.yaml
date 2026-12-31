@@ -59,11 +59,11 @@ spec:
           command: ["/bin/sh", "-c", "cp -a /tools/. /opt/dsh-tools/"]
           resources:
             requests:
-              cpu: 10m
-              memory: 16Mi
-            limits:
-              cpu: 100m
+              cpu: 50m
               memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
