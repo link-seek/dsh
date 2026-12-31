@@ -103,8 +103,14 @@ else
   warn "TSSH_KEY missing/unreadable; tssh dry-run skipped"
 fi
 
-echo "== bwrap (critical) =="
-bwrap --ro-bind / / -- /bin/true || fail "bwrap cannot create a sandbox in this pod"
+echo "== bwrap =="
+if bwrap --ro-bind / / -- /bin/true; then
+  echo "bwrap OK"
+elif [ "${DSH_PERMISSION_MODE:-}" = "danger-full-access" ]; then
+  warn "bwrap unavailable; DSH is configured as danger-full-access (no process sandbox)"
+else
+  fail "bwrap cannot create a sandbox in this pod"
+fi
 
 echo "== optional credentials =="
 if [ -n "${GH_TOKEN:-}" ]; then
