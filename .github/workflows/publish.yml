@@ -25,6 +25,7 @@ jobs:
       - name: render check
         run: |
           diff -q tests/pod-smoke.sh deploy/tests/pod-smoke.sh
+          diff -q config/AGENTS.md deploy/AGENTS.md
           kubectl kustomize deploy > /dev/null
       - name: install flux
         run: curl -fsSL https://fluxcd.io/install.sh | sudo bash
