@@ -52,7 +52,7 @@ spec:
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:25e53e77b5c139e24e3941fcf9b8ff1d861d3e02a86f995418376cbb7923babe
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:0df5040fd3fe1c504b4fa1d2937ad962de569a341d7b3bb8a381b34ab8471a4c
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_IP
@@ -101,6 +101,9 @@ spec:
               mountPath: /workspace
             - name: data
               mountPath: /data/dsh
+            - name: ssh-key
+              mountPath: /etc/dsh-ssh
+              readOnly: true
       volumes:
         - name: work
           persistentVolumeClaim:
@@ -108,3 +111,10 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: dsh-data
+        - name: ssh-key
+          secret:
+            secretName: dsh-github-ssh
+            defaultMode: 0400
+            items:
+              - key: id_ed25519
+                path: id_ed25519
