@@ -49,10 +49,75 @@ spec:
                   matchLabels:
                     app: dsh
                 topologyKey: kubernetes.io/hostname
+      initContainers:
+        # 静态 CLI 工具层：gh/kubectl/flux/talosctl/hcloud/aliyun/tailscale/tssh。
+        # 工具升版只重建 dsh-tools-bin，不重建 dsh 主镜像。
+        - name: tools
+          # digest pin：v2026.12.31，见 build-tools / build-to-swr 输出；升版只改这一行。
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh-tools-bin@sha256:fbaf186aaef717487bdd00c2ed21790cf72e04cd86fb6fd3db7cec894e6051fa
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "cp -a /tools/. /opt/dsh-tools/"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tools
+              mountPath: /opt/dsh-tools
+        # 部署后逐工具冒烟：和 OpenCode 的 goss/fine-test 同思路，
+        # 用同一份 tests/pod-smoke.sh；凭据/egress 只 WARN，工具/bwrap 硬失败。
+        - name: tools-smoke
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "sh /opt/dsh-tests/pod-smoke.sh"]
+          envFrom:
+            - secretRef:
+                name: dsh-xieyucheng-env
+                optional: true
+          env:
+            - name: PATH
+              value: "/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            - name: HOME
+              value: /tmp
+            - name: GH_CONFIG_DIR
+              value: /tmp/gh
+            - name: BROWSER_CDP_URL
+              value: ws://browserless.opencode-xieyucheng.svc.cluster.local:3000/chromium
+            - name: KUBECONFIG
+              value: /etc/dsh-kube/config
+            - name: TALOSCONFIG
+              value: /etc/dsh-talos/config
+            - name: TSSH_KEY
+              value: /etc/dsh-keys/id_hw21
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: tools
+              mountPath: /opt/dsh-tools
+              readOnly: true
+            - name: tests
+              mountPath: /opt/dsh-tests
+              readOnly: true
+            - name: ssh-keys
+              mountPath: /etc/dsh-keys
+              readOnly: true
       containers:
         - name: dsh
-          # digest pin：0.4.0-rc.2，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:c24fad633fdc8ad41698ed8fd95f7dff0353e6c8017dc6804bec5ae76c27a38b
+          # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
           imagePullPolicy: IfNotPresent
           env:
             - name: POD_IP
@@ -73,6 +138,175 @@ spec:
                 secretKeyRef:
                   name: dsh-xieyucheng-env
                   key: LITELLM_API_KEY
+            # 静态工具层在前；其余是 Ubuntu 默认 PATH。
+            - name: PATH
+              value: "/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            - name: TZ
+              value: Asia/Shanghai
+            - name: LANG
+              value: C.UTF-8
+            - name: LC_ALL
+              value: C.UTF-8
+            - name: NODE_PATH
+              value: /usr/lib/node_modules
+            - name: DSH_AGENTS_HOME
+              value: /workspace/.agents
+            # bwrap 只允许 /workspace 和 /tmp 写；工具配置/缓存全部移到可写区。
+            - name: GH_CONFIG_DIR
+              value: /tmp/gh
+            - name: npm_config_cache
+              value: /workspace/.cache/npm
+            - name: PNPM_HOME
+              value: /workspace/.pnpm
+            - name: PIP_CACHE_DIR
+              value: /workspace/.cache/pip
+            - name: XDG_CACHE_HOME
+              value: /workspace/.cache
+            - name: XDG_DATA_HOME
+              value: /workspace/.local/share
+            - name: KUBECONFIG
+              value: /etc/dsh-kube/config
+            - name: TALOSCONFIG
+              value: /etc/dsh-talos/config
+            - name: TSSH_KEY
+              value: /etc/dsh-keys/id_hw21
+            - name: BROWSER_CDP_URL
+              value: ws://browserless.opencode-xieyucheng.svc.cluster.local:3000/chromium
+            - name: MAIL_DEFAULT_TO
+              value: 122306789@qq.com
+            # 以下密钥全部 optional：先让 Pod 起来，再按需 seed 到 dsh-xieyucheng-env。
+            - name: GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: GH_TOKEN
+                  optional: true
+            - name: DEEPSEEK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: DEEPSEEK_API_KEY
+                  optional: true
+            - name: SMTP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_HOST
+                  optional: true
+            - name: SMTP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_PORT
+                  optional: true
+            - name: SMTP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_USER
+                  optional: true
+            - name: SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_PASS
+                  optional: true
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_FROM
+                  optional: true
+            - name: IMAP_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: IMAP_HOST
+                  optional: true
+            - name: IMAP_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: IMAP_PORT
+                  optional: true
+            - name: IMAP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: IMAP_USER
+                  optional: true
+            - name: IMAP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: IMAP_PASS
+                  optional: true
+            - name: CLOUDFLARE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: CLOUDFLARE_API_TOKEN
+                  optional: true
+            - name: CF_AI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: CF_AI_TOKEN
+                  optional: true
+            - name: HCLOUD_AK
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: HCLOUD_AK
+                  optional: true
+            - name: HCLOUD_SK
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: HCLOUD_SK
+                  optional: true
+            - name: ALIBABACLOUD_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: ALIBABACLOUD_ACCESS_KEY_ID
+                  optional: true
+            - name: ALIBABACLOUD_ACCESS_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: ALIBABACLOUD_ACCESS_KEY_SECRET
+                  optional: true
+            - name: OCI_CLI_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_USER
+                  optional: true
+            - name: OCI_CLI_TENANCY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_TENANCY
+                  optional: true
+            - name: OCI_CLI_FINGERPRINT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_FINGERPRINT
+                  optional: true
+            - name: OCI_CLI_KEY_CONTENT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_KEY_CONTENT
+                  optional: true
+            - name: OCI_CLI_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_REGION
+                  optional: true
           ports:
             - name: http
               containerPort: 3080
@@ -104,6 +338,21 @@ spec:
             - name: ssh-key
               mountPath: /etc/dsh-ssh
               readOnly: true
+            - name: tools
+              mountPath: /opt/dsh-tools
+              readOnly: true
+            - name: kubeconfig
+              mountPath: /etc/dsh-kube
+              readOnly: true
+            - name: talosconfig
+              mountPath: /etc/dsh-talos
+              readOnly: true
+            - name: ssh-keys
+              mountPath: /etc/dsh-keys
+              readOnly: true
+            - name: tests
+              mountPath: /opt/dsh-tests
+              readOnly: true
       volumes:
         - name: work
           persistentVolumeClaim:
@@ -118,3 +367,30 @@ spec:
             items:
               - key: id_ed25519
                 path: id_ed25519
+        - name: tools
+          emptyDir:
+            # 静态二进制合计约 300Mi（kubectl/flux/talosctl/tailscale/hcloud/aliyun/gh）。
+            sizeLimit: 512Mi
+        # 以下三个 secret 允许缺失：Pod 先起，凭据后补；缺时对应工具报错而不是 Pod 起不来。
+        - name: kubeconfig
+          secret:
+            secretName: dsh-kubeconfig
+            optional: true
+            items:
+              - key: config
+                path: config
+        - name: talosconfig
+          secret:
+            secretName: dsh-talosconfig
+            optional: true
+            items:
+              - key: config
+                path: config
+        - name: ssh-keys
+          secret:
+            secretName: dsh-ssh-keys
+            optional: true
+            defaultMode: 0400
+        - name: tests
+          configMap:
+            name: dsh-tests

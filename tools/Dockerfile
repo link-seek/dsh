@@ -1,0 +1,101 @@
+# dsh-tools-bin：DSH 的静态 CLI 工具层，与 dsh 运行镜像分开发版。
+#
+# 产物只有 /tools/*；deploy/deployment.yaml 的 initContainer 把 /tools 拷进
+# emptyDir，主容器把 /opt/dsh-tools 前置到 PATH。
+#
+# 为什么单独一个镜像：工具升版不重建 dsh，dsh 升版不重建工具；两边各自 pin、
+# 各自回滚。和 opencode-tools-bin 同一套思路。
+#
+# 约束：这里只能放自包含的静态二进制 / shell 脚本。依赖 node/python 运行时的
+# 工具（wrangler、agent-browser、oci、markitdown、LibreOffice、send-mail 等）
+# 留在 dsh 主镜像，不要搬过来。
+#
+# 版本 pin：全部 ARG，bump 只改这里；主镜像不用重建。
+FROM ubuntu:24.04@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2 AS builder
+
+ARG GH_VERSION=2.106.0
+ARG KUBECTL_VERSION=1.37.3
+ARG FLUX_VERSION=2.10.1
+ARG TALOSCTL_VERSION=1.14.7
+# hcloud 的 OBS 仓库只有“按版本”的路径和一个浮动 latest；钉版本 + 校验 sha256。
+ARG HCLOUD_VERSION=7.3.12
+ARG HCLOUD_SHA256=cf0a4ffc75b62ebb6691a449855ef27281456e3879f8ff6510afb878ce4b1734
+ARG ALIYUN_VERSION=3.5.4
+ARG TAILSCALE_VERSION=1.104.7
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl tar gzip \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /out
+
+# gh：官方 tarball（Go 静态二进制）
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /tmp/gh.tar.gz "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_${A}.tar.gz"; \
+    tar -xzf /tmp/gh.tar.gz -C /tmp; \
+    install -m 0755 "/tmp/gh_${GH_VERSION}_linux_${A}/bin/gh" /out/gh; \
+    rm -rf /tmp/gh.tar.gz "/tmp/gh_${GH_VERSION}_linux_${A}"
+
+# kubectl：官方 release 二进制
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSLo /out/kubectl "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/${A}/kubectl"; \
+    chmod 0755 /out/kubectl
+
+# flux：官方 GitHub release 二进制（与控制器同版）
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /tmp/flux.tar.gz "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/flux_${FLUX_VERSION}_linux_${A}.tar.gz"; \
+    tar -xzf /tmp/flux.tar.gz -C /tmp; \
+    install -m 0755 /tmp/flux /out/flux; \
+    rm -f /tmp/flux.tar.gz
+
+# talosctl：与集群 Talos 版本对齐
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /out/talosctl "https://github.com/siderolabs/talos/releases/download/v${TALOSCTL_VERSION}/talosctl-linux-${A}"; \
+    chmod 0755 /out/talosctl
+
+# hcloud（华为云 KooCLI）：官方 OBS，按版本路径取并校验 sha256
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /tmp/hcloud.tgz "https://ap-southeast-3-hwcloudcli.obs.ap-southeast-3.myhuaweicloud.com/cli/${HCLOUD_VERSION}/huaweicloud-cli-linux-${A}.tar.gz"; \
+    echo "${HCLOUD_SHA256}  /tmp/hcloud.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/hcloud.tgz -C /tmp; \
+    install -m 0755 /tmp/hcloud /out/hcloud; \
+    rm -f /tmp/hcloud.tgz
+
+# aliyun CLI v3：官方 tarball
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /tmp/aliyun.tgz "https://github.com/aliyun/aliyun-cli/releases/download/v${ALIYUN_VERSION}/aliyun-cli-linux-${ALIYUN_VERSION}-${A}.tgz"; \
+    tar -xzf /tmp/aliyun.tgz -C /tmp; \
+    install -m 0755 /tmp/aliyun /out/aliyun; \
+    rm -f /tmp/aliyun.tgz
+
+# tailscale + tailscaled：官方静态二进制（userspace 模式无需 /dev/net/tun / NET_ADMIN）
+RUN set -eux; ARCH="$(uname -m)"; case "$ARCH" in x86_64) A=amd64;; aarch64) A=arm64;; *) echo "unsupported arch $ARCH"; exit 1;; esac; \
+    curl -fsSL -o /tmp/tailscale.tgz "https://pkgs.tailscale.com/stable/tailscale_${TAILSCALE_VERSION}_${A}.tgz"; \
+    tar -xzf /tmp/tailscale.tgz -C /tmp; \
+    install -m 0755 "/tmp/tailscale_${TAILSCALE_VERSION}_${A}/tailscale" /out/tailscale; \
+    install -m 0755 "/tmp/tailscale_${TAILSCALE_VERSION}_${A}/tailscaled" /out/tailscaled; \
+    rm -rf /tmp/tailscale.tgz "/tmp/tailscale_${TAILSCALE_VERSION}_${A}"
+
+# tssh 是依赖 ssh 的 shell 包装，放主镜像 /usr/local/bin，不进静态工具层。
+
+# 构建期冒烟：每个二进制都要能跑（scratch 里没法跑，所以在 builder 里验）
+RUN set -eux; \
+    /out/gh --version; \
+    /out/kubectl version --client; \
+    /out/flux --version; \
+    /out/talosctl version --client; \
+    /out/tailscale version; \
+    printf 'y\n' | /out/hcloud version; \
+    /out/aliyun --version
+
+# 最终层用 ubuntu（与主镜像同底座，带 /bin/sh + cp 供 initContainer 拷贝）。
+FROM ubuntu:24.04@sha256:261d8cb462e9e7dba34577fd5e443220b1d9cc650157958bbab4523a5c5124e2
+
+# 与主镜像同一条安全基线；ca-certificates 必须有：工具可能在裸镜像里被直接执行。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates \
+ && apt-get install -y --no-install-recommends --only-upgrade apt libapt-pkg6.0t64 \
+ && rm -rf /var/lib/apt/lists/*
+RUN test -s /etc/ssl/certs/ca-certificates.crt
+
+COPY --from=builder /out/ /tools/

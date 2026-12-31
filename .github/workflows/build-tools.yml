@@ -1,0 +1,87 @@
+name: build-tools
+
+# 构建 dsh-tools-bin 静态 CLI 镜像并推 SWR；输出 digest 用于 deploy/deployment.yaml pin。
+# 只监听 tools/**、tssh 脚本和本 workflow：工具升版不触发 dsh 主镜像构建。
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/**
+      - .github/workflows/build-tools.yml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "可选镜像 tag（默认 vYYYY.MM.DD-<sha>）"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-tools
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REG: swr.cn-north-9.myhuaweicloud.com
+      IMAGE: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh-tools-bin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: resolve tag
+        id: tag
+        run: |
+          set -euo pipefail
+          T="${{ inputs.tag }}"
+          if [ -z "$T" ]; then
+            T="v$(date -u +%Y.%m.%d)-$(git rev-parse --short=7 HEAD)"
+          fi
+          echo "tag=$T" >> "$GITHUB_OUTPUT"
+          echo "tools tag: $T"
+
+      - name: login SWR
+        env:
+          SWR_LOGIN_USER: ${{ secrets.SWR_LOGIN_USER }}
+          SWR_LOGIN_PASS: ${{ secrets.SWR_LOGIN_PASS }}
+        run: |
+          set -euo pipefail
+          echo "$SWR_LOGIN_PASS" | docker login "$REG" -u "$SWR_LOGIN_USER" --password-stdin
+
+      - name: build + smoke
+        env:
+          T: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker build -f tools/Dockerfile -t "$IMAGE:$T" -t "$IMAGE:latest" .
+          docker run --rm --entrypoint sh "$IMAGE:$T" -c '
+            set -eu
+            for t in gh kubectl flux talosctl hcloud aliyun tailscale tailscaled; do
+              test -x "/tools/$t" || { echo "missing /tools/$t"; exit 1; }
+            done
+            /tools/gh --version
+            /tools/kubectl version --client
+            /tools/flux --version
+            /tools/talosctl version --client
+            /tools/tailscale version
+            printf "y\n" | /tools/hcloud version
+            /tools/aliyun --version
+            echo TOOLS_SMOKE_OK
+          '
+
+      - name: push
+        env:
+          T: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE:$T"
+          docker push "$IMAGE:latest"
+          digest="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:$T" | cut -d@ -f2)"
+          echo "### dsh-tools-bin digest" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
