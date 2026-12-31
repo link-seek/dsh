@@ -43,8 +43,7 @@ spec:
       environmentSlug: prod
       secretPath: /
   targets:
-    # 先同步到临时 Secret，核对 key 列表后再切到 dsh-xieyucheng-env。
-    - name: dsh-xieyucheng-env-infisical
+    - name: dsh-xieyucheng-env
       namespace: dsh-xieyucheng
       kind: Secret
       creationPolicy: Orphan
