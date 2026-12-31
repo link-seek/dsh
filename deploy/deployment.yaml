@@ -22,6 +22,9 @@ spec:
         app.kubernetes.io/name: dsh
         app.kubernetes.io/instance: dsh-xieyucheng
         app.kubernetes.io/part-of: dsh
+      annotations:
+        # 触发一次滚动，让 Pod 重新读取 Infisical 同步后的 dsh-xieyucheng-env。
+        dsh.link-seek/config-revision: "2026-12-31-infisical"
     spec:
       automountServiceAccountToken: false
       affinity:
