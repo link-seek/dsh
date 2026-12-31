@@ -29,7 +29,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # LibreOffice + pip 层镜像较大，SWR 上传慢；给 push 留足时间。
+    timeout-minutes: 90
     env:
       REG: swr.cn-north-9.myhuaweicloud.com
       IMAGE: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh

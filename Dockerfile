@@ -11,7 +11,6 @@ ARG PYTHON_PPTX_VERSION=1.0.2
 ARG PYTHON_DOCX_VERSION=1.2.0
 ARG OPENPYXL_VERSION=3.1.5
 ARG PYPDF_VERSION=7.4.2
-ARG PANDAS_VERSION=3.1.2
 ARG MARKDOWN_VERSION=3.11.5
 ARG PREMAILER_VERSION=3.10.0
 ARG CERTIFI_VERSION=2026.11.20
@@ -30,11 +29,13 @@ ENV TZ=Asia/Shanghai \
 
 # 基础运行时 + 日常工具：
 # - python3-pip/venv：pip 装 oci/markitdown/Office 库，运行时也能建 venv
-# - libreoffice/poppler-utils/fonts-noto-cjk：DSH office skill 的 document_render/convert
+# - 只装 Writer/Impress/Calc 三个组件（不装 base/draw/math），控制镜像体积
+# - fonts-wqy-zenhei 是 CJK 字体（比 fonts-noto-cjk 小很多），配合 LibreOffice 渲染中文
 # - msmtp：send-mail；sshpass：密码主机；unzip/xz/rsync/sqlite3：日常文件操作
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git python3 python3-pip python3-venv make g++ jq ripgrep bubblewrap openssh-client gnupg \
-      msmtp sshpass libreoffice poppler-utils fonts-noto-cjk fontconfig unzip xz-utils rsync sqlite3 tzdata \
+      msmtp sshpass libreoffice-core libreoffice-common libreoffice-writer libreoffice-impress libreoffice-calc \
+      poppler-utils fonts-wqy-zenhei fontconfig unzip xz-utils rsync sqlite3 tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && ln -snf "/usr/share/zoneinfo/${TZ}" /etc/localtime \
     && mkdir -p /etc/apt/keyrings \
@@ -59,7 +60,6 @@ RUN pip3 install --no-cache-dir --break-system-packages \
       "python-docx==${PYTHON_DOCX_VERSION}" \
       "openpyxl==${OPENPYXL_VERSION}" \
       "pypdf==${PYPDF_VERSION}" \
-      "pandas==${PANDAS_VERSION}" \
       "markdown==${MARKDOWN_VERSION}" \
       "premailer==${PREMAILER_VERSION}" \
     && oci --version \
@@ -85,7 +85,7 @@ RUN chmod +x /usr/local/bin/send-mail /usr/local/bin/fetch-mail /usr/local/bin/t
 
 # 构建期冒烟：文档链、邮件、压缩/同步、SQLite、Office 库都要能实际加载。
 RUN set -eux; \
-    python3 -c "import pptx, docx, openpyxl, pypdf, pandas; print('python-office-ok')"; \
+    python3 -c "import pptx, docx, openpyxl, pypdf; print('python-office-ok')"; \
     soffice --version >/dev/null 2>&1; \
     pdftoppm -v >/dev/null 2>&1; \
     msmtp --version >/dev/null; \

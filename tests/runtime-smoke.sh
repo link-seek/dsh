@@ -43,7 +43,7 @@ need pdftoppm
 need libreoffice
 soffice --version >/dev/null 2>&1 || fail "soffice --version"
 pdftoppm -v >/dev/null 2>&1 || fail "pdftoppm -v"
-python3 -c "import pptx, docx, openpyxl, pypdf, pandas; print('python-office-ok')"
+python3 -c "import pptx, docx, openpyxl, pypdf; print('python-office-ok')"
 
 echo "== node tools =="
 need wrangler

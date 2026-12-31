@@ -37,7 +37,7 @@ for t in dsh node pnpm git curl jq rg python3 pip3 bwrap wrangler agent-browser 
   need "$t"
 done
 dsh --version
-python3 -c "import pptx, docx, openpyxl, pypdf, pandas; print('python-office-ok')"
+python3 -c "import pptx, docx, openpyxl, pypdf; print('python-office-ok')"
 node -e "require('pptxgenjs'); console.log('pptxgenjs-ok')"
 HOME=/tmp soffice --version >/dev/null 2>&1 || fail "soffice --version"
 pdftoppm -v >/dev/null 2>&1 || fail "pdftoppm -v"
