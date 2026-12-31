@@ -72,6 +72,48 @@ spec:
           volumeMounts:
             - name: tools
               mountPath: /opt/dsh-tools
+        # 部署后逐工具冒烟：和 OpenCode 的 goss/fine-test 同思路，
+        # 用同一份 tests/pod-smoke.sh；凭据/egress 只 WARN，工具/bwrap 硬失败。
+        - name: tools-smoke
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:157b0374514ce2bc3e912b0658828c3efd31c310e83a917d57e634ac9ed32d43
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "sh /opt/dsh-tests/pod-smoke.sh"]
+          envFrom:
+            - secretRef:
+                name: dsh-xieyucheng-env
+                optional: true
+          env:
+            - name: PATH
+              value: "/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            - name: HOME
+              value: /tmp
+            - name: GH_CONFIG_DIR
+              value: /tmp/gh
+            - name: BROWSER_CDP_URL
+              value: ws://browserless.opencode-xieyucheng.svc.cluster.local:3000/chromium
+            - name: KUBECONFIG
+              value: /etc/dsh-kube/config
+            - name: TALOSCONFIG
+              value: /etc/dsh-talos/config
+            - name: TSSH_KEY
+              value: /etc/dsh-keys/id_hw21
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          volumeMounts:
+            - name: tools
+              mountPath: /opt/dsh-tools
+              readOnly: true
+            - name: tests
+              mountPath: /opt/dsh-tests
+              readOnly: true
+            - name: ssh-keys
+              mountPath: /etc/dsh-keys
+              readOnly: true
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
@@ -308,6 +350,9 @@ spec:
             - name: ssh-keys
               mountPath: /etc/dsh-keys
               readOnly: true
+            - name: tests
+              mountPath: /opt/dsh-tests
+              readOnly: true
       volumes:
         - name: work
           persistentVolumeClaim:
@@ -346,3 +391,6 @@ spec:
             secretName: dsh-ssh-keys
             optional: true
             defaultMode: 0400
+        - name: tests
+          configMap:
+            name: dsh-tests

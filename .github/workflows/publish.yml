@@ -23,7 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: render check
-        run: kubectl kustomize deploy > /dev/null
+        run: |
+          diff -q tests/pod-smoke.sh deploy/tests/pod-smoke.sh
+          kubectl kustomize deploy > /dev/null
       - name: install flux
         run: curl -fsSL https://fluxcd.io/install.sh | sudo bash
       - name: login + publish
