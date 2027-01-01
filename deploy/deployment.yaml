@@ -181,9 +181,10 @@ spec:
                 chmod 600 /data/dsh/credentials/home/.hcloud/config.json
                 printf '%s\n' \
                   '#!/bin/sh' \
-                  '# KooCLI 的隐私同意与 profile 在 $HOME/.hcloud；固定 HOME 到 PVC。' \
+                  '# dsh-tools-bin 里的 KooCLI 不认 HCLOUD_AK/SK env，也不落 profile；' \
+                  '# 这里用 --cli-access-key/--cli-secret-key 显式传入，并用 y 应答可能的隐私声明。' \
                   'REAL="$(PATH=/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v hcloud)" || exit 127' \
-                  'HOME=/data/dsh/credentials/home exec "$REAL" "$@"' > /data/dsh/credentials/bin/hcloud
+                  'printf "y\n" | "$REAL" "$@" --cli-access-key="${HCLOUD_AK:-}" --cli-secret-key="${HCLOUD_SK:-}"' > /data/dsh/credentials/bin/hcloud
                 chmod 755 /data/dsh/credentials/bin/hcloud
                 echo "credentials: hcloud wrapper written"
               fi
