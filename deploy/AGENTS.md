@@ -10,13 +10,14 @@
   - `kube/config`（`KUBECONFIG` 指向它，prod 集群 admin，LAN 192.168.1.76）
   - `talos/config`（`TALOSCONFIG` 指向它；里面 endpoints 是 tailnet IP，Pod 不在 tailnet，所以必须显式 `--endpoints 192.168.1.76 --nodes 192.168.1.76` 才连得上）
   - `ssh/id_v100` + `bin/tssh`（tssh wrapper 默认带该私钥；`tssh 用户@主机 -- 命令`，不要用 `-l`）
-  - `bin/aliyun`、`bin/oci`、`bin/wrangler`（wrapper 注入配置文件/环境后的真 CLI，名字含 KEY/TOKEN 的 env 会被 scrub，直接用这些名字即可）
+  - `bin/aliyun`、`bin/oci`、`bin/wrangler`、`bin/hcloud`（wrapper 注入配置文件/环境后的真 CLI，名字含 KEY/TOKEN 的 env 会被 scrub，直接用这些名字即可；hcloud 的隐私同意与 profile 已落 PVC）
 - `/etc/dsh-ssh`：GitHub deploy key；`/etc/dsh-keys`：可选主机私钥。
 - 不要假设自己在宿主机：不要用 systemctl、docker、host network、宿主机路径；不要尝试 `localhost` 上的宿主服务。
 - 需要集群信息时用 `kubectl`，但先检查 `KUBECONFIG` / `kubectl config current-context`；没有凭据就明确说明，不要编造集群状态。
 - 当前 DSH 以 `DSH_PERMISSION_MODE=danger-full-access` 运行，bwrap 沙箱不可用。所有 Bash 命令都直接作用在 Pod 内，禁止改 `/etc`、`/usr`、系统包或删除 `/data/dsh`；破坏性操作先确认。
 - 安装依赖只放 `/workspace`：Python 用 `python3 -m venv /workspace/.venv`，Node 用 `/workspace/.npm` / `npx`，不要 `apt-get` 或全局 `pip install --break-system-packages`。
 - 密钥只从上面的凭据文件读取，绝不打印、回显或写进 `/workspace`。缺 `DEEPSEEK_API_KEY`（web_search 不可用）或 `SMTP_PASS` 时报告缺哪个，不要假装成功。
+- KooCLI 参数要写 `--limit=1` 这种 `--param=value` 形式（`--limit 1` 会报 `[USE_ERROR]`）；`hcloud` 用 `bin/hcloud` wrapper，不要再手工同意隐私声明。
 - 出站已知限制：GitHub/npm/DeepSeek/SWR/163 邮件/Cloudflare 可达；公网 `:22`（如 1.94.192.234、114.116.228.0 的 V100 机器）被集群出口策略挡住，`tssh` 真实连到这些主机会 timeout。
 - `bwrap` 在本 Pod 不可用（EPERM），当前 `DSH_PERMISSION_MODE=danger-full-access`，没有进程级沙箱。
 - 浏览器工具 `agent-browser` 必须带 `--cdp "$BROWSER_CDP_URL"`；如果 browserless 不可达就停止重试并说明。
