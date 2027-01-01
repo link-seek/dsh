@@ -161,10 +161,14 @@ spec:
                 printf '%s\n' \
                   '#!/bin/sh' \
                   '# CLOUDFLARE_API_TOKEN 名字含 TOKEN 会被 scrub；wrapper 自己注入。' \
-                  'CLOUDFLARE_API_TOKEN="$(cat /data/dsh/credentials/cf/api_token)" exec /usr/local/bin/wrangler "$@"' > /data/dsh/credentials/bin/wrangler
+                  '# 真 wrangler 在 npm 全局 bin（路径随镜像变），这里按固定 PATH 解析，避免自递归。' \
+                  'REAL="$(PATH=/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v wrangler)" || exit 127' \
+                  'CLOUDFLARE_API_TOKEN="$(cat /data/dsh/credentials/cf/api_token)" exec "$REAL" "$@"' > /data/dsh/credentials/bin/wrangler
                 chmod 755 /data/dsh/credentials/bin/wrangler
                 echo "credentials: cloudflare token written"
               fi
+              # 只打印存在性，不打印值：便于排查 Infisical 里哪些 key 已同步。
+              echo "credentials: presence gh=$([ -n "${GH_TOKEN:-}" ] && echo y || echo n) ssh=$([ -n "${V100_SSH_KEY:-}" ] && echo y || echo n) kube=$([ -n "${KUBECONFIG_SRC:-}" ] && echo y || echo n) talos=$([ -n "${TALOSCONFIG_SRC:-}" ] && echo y || echo n) aliyun=$([ -n "${ALIBABACLOUD_ACCESS_KEY_ID:-}" ] && echo y || echo n) oci_user=$([ -n "${OCI_CLI_USER:-}" ] && echo y || echo n) oci_key=$([ -n "${OCI_CLI_KEY_CONTENT:-}" ] && echo y || echo n) cf=$([ -n "${CLOUDFLARE_API_TOKEN:-}" ] && echo y || echo n) deepseek=$([ -n "${DEEPSEEK_API_KEY:-}" ] && echo y || echo n) smtp=$([ -n "${SMTP_PASS:-}" ] && echo y || echo n)"
           env:
             - name: GH_TOKEN
               valueFrom:
@@ -239,6 +243,18 @@ spec:
                 secretKeyRef:
                   name: dsh-xieyucheng-env
                   key: CLOUDFLARE_API_TOKEN
+                  optional: true
+            - name: DEEPSEEK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: DEEPSEEK_API_KEY
+                  optional: true
+            - name: SMTP_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: SMTP_PASS
                   optional: true
           resources:
             requests:
