@@ -160,6 +160,25 @@ if [ -n "${TALOSCONFIG:-}" ] && [ -s "${TALOSCONFIG:-}" ]; then
   rm -f /tmp/dsh-talos.txt
 fi
 
+echo "== cognee memory bundle =="
+# 记忆插件烘在 /opt/dsh-cognee（link-seek/opencode-cognee 的 DSH adapter，构建期转译成纯 JS）。
+# 缺包/有残留 .ts 都算硬失败：那说明镜像构建期的检查被绕过了。
+if [ -d /opt/dsh-cognee ]; then
+  [ -f /opt/dsh-cognee/adapters/dsh/index.js ] || fail "cognee bundle missing adapters/dsh/index.js"
+  [ -f /opt/dsh-cognee/cordis.patch.yml ] || fail "cognee bundle missing cordis.patch.yml"
+  find /opt/dsh-cognee -name '*.ts' | grep -q . && fail "cognee bundle still contains .ts sources"
+  node -e "import('/opt/dsh-cognee/adapters/dsh/index.js').then((m) => { if (typeof m.apply !== 'function') throw new Error('missing apply'); console.log('cognee-bundle-ok') })" \
+    || fail "cognee bundle cannot be imported"
+  grep -q 'cognee-memory' /etc/dsh/cordis.patch.yml || fail "home patch missing the cognee-memory row"
+else
+  fail "cognee bundle directory /opt/dsh-cognee missing"
+fi
+if [ -n "${COGNEE_DSH_IDENTITY:-}" ] && [ -n "${COGNEE_BROKER_TOKEN:-}" ]; then
+  echo "OK cognee credentials present (identity=${COGNEE_DSH_IDENTITY})"
+else
+  warn "COGNEE_DSH_IDENTITY/COGNEE_BROKER_TOKEN not set; memory stays disabled"
+fi
+
 echo "== egress =="
 for u in https://github.com https://registry.npmjs.org https://api.deepseek.com; do
   code="$(curl -sS -m 8 -o /dev/null -w '%{http_code}' "$u" 2>/dev/null || true)"
