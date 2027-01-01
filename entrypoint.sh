@@ -26,6 +26,15 @@ if [ ! -d /workspace/.git ]; then
   git -C /workspace commit --allow-empty -m init >/dev/null 2>&1 || true
 fi
 
+# 记忆插件：把镜像里的 bundle 同步到 $DSH_HOME/node_modules，home-level patch 里的
+# `cognee-memory` 行才能被解析。每次启动覆盖（镜像即版本源），缺文件时静默降级。
+if [ -d /opt/dsh-cognee ]; then
+  mkdir -p "$DSH_HOME/node_modules/@linkseek"
+  rm -rf "$DSH_HOME/node_modules/@linkseek/dsh-cognee-memory"
+  cp -a /opt/dsh-cognee "$DSH_HOME/node_modules/@linkseek/dsh-cognee-memory"
+  echo "dsh entrypoint: cognee bundle staged at \$DSH_HOME/node_modules/@linkseek/dsh-cognee-memory"
+fi
+
 # DSH 拒绝 --host 0.0.0.0，只能绑定具体地址；容器内绑定 Pod IP，外部由 Traefik 终止 TLS。
 POD_IP="${POD_IP:-127.0.0.1}"
 echo "dsh entrypoint: host=${POD_IP} DSH_HOME=${DSH_HOME} version=$(dsh --version 2>/dev/null || true)"

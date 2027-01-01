@@ -49,6 +49,28 @@ OCI_CLI_USER OCI_CLI_TENANCY OCI_CLI_FINGERPRINT OCI_CLI_KEY_CONTENT OCI_CLI_REG
 
 构建期冒烟由 `tests/runtime-smoke.sh` 覆盖；部署后在 DSH UI Bash 里跑 `sh tests/pod-smoke.sh`（或拷到容器里跑），会检查静态 CLI、Office/Node 库、bwrap 和 egress。`bwrap` 失败说明 Pod 的用户命名空间被禁，不能只看工具装没装。
 
+## 长期记忆（cognee-memory）
+
+DSH 侧复用 `link-seek/opencode-cognee` 的共享 core，只加一个 adapter：
+
+- 构建期按 `ARG OPENCODE_COGNEE_VERSION` 取该仓 tag 源码，`scripts/build-dsh-bundle.mjs` 转译成纯 JS（Node 拒绝在 `node_modules` 下剥 TS 类型），落到镜像 `/opt/dsh-cognee`；构建期 import 冒烟 + 断言 bundle 里没有残留 `.ts`。
+- entrypoint 每次启动把 `/opt/dsh-cognee` 同步到 `$DSH_HOME/node_modules/@linkseek/dsh-cognee-memory`（PVC 侧，镜像即版本源）。
+- `config/cordis.patch.yml` 里 `id: cognee-memory` 那行把它插进 Cordis 树；缺包或身份没配时插件 fail-closed，日志写 `memory disabled`，不影响 DSH 启动。
+- 这个包同时声明了 `dsh.bundle`（npm 侧用 `dsh plugin add` 也能当 bundle 层装，见 adapter README）。
+
+绑定变量（`dsh-xieyucheng-env` 里全部 optional）：
+
+```text
+COGNEE_DSH_IDENTITY=xieyucheng        # 一个实例服务一个人；空 = 记忆关闭
+COGNEE_BASE_URL=http://cognee.cognee-trial.svc.cluster.local:8001
+COGNEE_BROKER_URL=http://cognee-token-broker.cognee-trial.svc.cluster.local:8787
+COGNEE_BROKER_TOKEN                   # 真值只在 Infisical / 集群 Secret
+COGNEE_CAPTURE_MODE=add COGNEE_RECALL_EVERY_TURN=1
+```
+
+自检：`dsh --profile web --dump-config | grep cognee-memory` 应看到该行；真实跑一轮后
+`memory_status` / `memory_search` 可用，`$DSH_HOME/.local/share/opencode/cognee/*.json` 的 outbox 会清空（`pending 0`）。
+
 ## 交付链
 
 ```
