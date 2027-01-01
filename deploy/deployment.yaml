@@ -174,7 +174,9 @@ spec:
               if [ -n "${HCLOUD_AK:-}" ]; then
                 mkdir -p /data/dsh/credentials/home/.hcloud
                 chmod 700 /data/dsh/credentials/home/.hcloud
-                printf '%s\n' '{"crypter":"","nonce":"","authEncrypt":"false","language":"en","offline":"false","agreePrivacy":"true","warning":"false","current":"default","profiles":[{"name":"default","mode":"AK"}]}' \
+                # 只写“已同意隐私”，不写 profiles：空/最小配置时 KooCLI 直接用 HCLOUD_AK/SK env；
+                # 写了空 profile 反而报 "does not contain profile"。
+                printf '%s\n' '{"language":"en","offline":"false","agreePrivacy":"true","warning":"false"}' \
                   > /data/dsh/credentials/home/.hcloud/config.json
                 chmod 600 /data/dsh/credentials/home/.hcloud/config.json
                 printf '%s\n' \
