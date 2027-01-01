@@ -83,12 +83,25 @@ spec:
             - |
               set -eu
               umask 077
-              mkdir -p /data/dsh/credentials/gh /data/dsh/credentials/ssh /data/dsh/credentials/bin
+              mkdir -p /data/dsh/credentials/gh /data/dsh/credentials/ssh /data/dsh/credentials/bin \
+                       /data/dsh/credentials/kube /data/dsh/credentials/talos
               chmod 700 /data/dsh/credentials /data/dsh/credentials/gh /data/dsh/credentials/ssh /data/dsh/credentials/bin
               if [ -n "${GH_TOKEN:-}" ]; then
                 printf 'github.com:\n    user: %s\n    oauth_token: %s\n    git_protocol: https\n' \
                   "${GH_USER:-xieyucheng123}" "$GH_TOKEN" > /data/dsh/credentials/gh/hosts.yml
                 chmod 600 /data/dsh/credentials/gh/hosts.yml
+              fi
+              # KUBECONFIG/TALOSCONFIG 走 Infisical -> Operator -> dsh-xieyucheng-env；
+              # DSH 子进程只认文件，这里落盘（env 里的 KUBECONFIG 本身是路径，源值用 *_SRC 别名）。
+              if [ -n "${KUBECONFIG_SRC:-}" ]; then
+                printf '%s\n' "$KUBECONFIG_SRC" > /data/dsh/credentials/kube/config
+                chmod 600 /data/dsh/credentials/kube/config
+                echo "credentials: kubeconfig written ($(grep -c . /data/dsh/credentials/kube/config) lines)"
+              fi
+              if [ -n "${TALOSCONFIG_SRC:-}" ]; then
+                printf '%s\n' "$TALOSCONFIG_SRC" > /data/dsh/credentials/talos/config
+                chmod 600 /data/dsh/credentials/talos/config
+                echo "credentials: talosconfig written ($(grep -c . /data/dsh/credentials/talos/config) lines)"
               fi
               if [ -n "${V100_SSH_KEY:-}" ]; then
                 case "$V100_SSH_KEY" in
@@ -122,6 +135,18 @@ spec:
                   name: dsh-xieyucheng-env
                   key: V100_SSH_KEY
                   optional: true
+            - name: KUBECONFIG_SRC
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: KUBECONFIG
+                  optional: true
+            - name: TALOSCONFIG_SRC
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: TALOSCONFIG
+                  optional: true
           resources:
             requests:
               cpu: 10m
@@ -154,11 +179,11 @@ spec:
             - name: BROWSER_CDP_URL
               value: ws://browserless.gateway.svc.cluster.local:3000/chromium
             - name: KUBECONFIG
-              value: /etc/dsh-kube/config
+              value: /data/dsh/credentials/kube/config
             - name: TALOSCONFIG
-              value: /etc/dsh-talos/config
+              value: /data/dsh/credentials/talos/config
             - name: TSSH_KEY
-              value: /etc/dsh-keys/id_hw21
+              value: /data/dsh/credentials/ssh/id_v100
           resources:
             requests:
               cpu: 100m
@@ -173,9 +198,8 @@ spec:
             - name: tests
               mountPath: /opt/dsh-tests
               readOnly: true
-            - name: ssh-keys
-              mountPath: /etc/dsh-keys
-              readOnly: true
+            - name: data
+              mountPath: /data/dsh
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
@@ -232,9 +256,9 @@ spec:
             - name: XDG_DATA_HOME
               value: /workspace/.local/share
             - name: KUBECONFIG
-              value: /etc/dsh-kube/config
+              value: /data/dsh/credentials/kube/config
             - name: TALOSCONFIG
-              value: /etc/dsh-talos/config
+              value: /data/dsh/credentials/talos/config
             - name: TSSH_KEY
               value: /data/dsh/credentials/ssh/id_v100
             - name: BROWSER_CDP_URL
@@ -261,23 +285,11 @@ spec:
                   key: DEEPSEEK_API_KEY
                   optional: true
             - name: SMTP_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: SMTP_HOST
-                  optional: true
+              value: smtp.163.com
             - name: SMTP_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: SMTP_PORT
-                  optional: true
+              value: "465"
             - name: SMTP_USER
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: SMTP_USER
-                  optional: true
+              value: 122306789@163.com
             - name: SMTP_PASS
               valueFrom:
                 secretKeyRef:
@@ -285,29 +297,13 @@ spec:
                   key: SMTP_PASS
                   optional: true
             - name: SMTP_FROM
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: SMTP_FROM
-                  optional: true
+              value: 122306789@163.com
             - name: IMAP_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: IMAP_HOST
-                  optional: true
+              value: imap.163.com
             - name: IMAP_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: IMAP_PORT
-                  optional: true
+              value: "993"
             - name: IMAP_USER
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: IMAP_USER
-                  optional: true
+              value: 122306789@163.com
             - name: IMAP_PASS
               valueFrom:
                 secretKeyRef:
