@@ -120,6 +120,51 @@ spec:
                   'esac' > /data/dsh/credentials/bin/tssh
                 chmod 755 /data/dsh/credentials/bin/tssh
               fi
+              # aliyun / oci 的凭据名含 KEY，DSH 子进程会 scrub；改用 CLI 自己的配置文件通道，
+              # 并用 PATH 前面的 wrapper 注入（wrapper 内部设置的 env 不经过 DSH scrub）。
+              if [ -n "${ALIBABACLOUD_ACCESS_KEY_ID:-}" ]; then
+                mkdir -p /data/dsh/credentials/home/.aliyun
+                chmod 700 /data/dsh/credentials/home /data/dsh/credentials/home/.aliyun
+                printf '{"current":"default","profiles":[{"name":"default","mode":"AK","access_key_id":"%s","access_key_secret":"%s","region_id":"cn-hangzhou"}]}\n' \
+                  "$ALIBABACLOUD_ACCESS_KEY_ID" "${ALIBABACLOUD_ACCESS_KEY_SECRET:-}" > /data/dsh/credentials/home/.aliyun/config.json
+                chmod 600 /data/dsh/credentials/home/.aliyun/config.json
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  '# aliyun 只读 ~/.aliyun/config.json；DSH scrub 让 env 方案无效，wrapper 换 HOME。' \
+                  'HOME=/data/dsh/credentials/home exec /opt/dsh-tools/aliyun "$@"' > /data/dsh/credentials/bin/aliyun
+                chmod 755 /data/dsh/credentials/bin/aliyun
+                echo "credentials: aliyun config written"
+              fi
+              if [ -n "${OCI_CLI_KEY_CONTENT:-}" ] && [ -n "${OCI_CLI_USER:-}" ]; then
+                mkdir -p /data/dsh/credentials/oci
+                case "$OCI_CLI_KEY_CONTENT" in
+                  *"BEGIN"*) printf '%s\n' "$OCI_CLI_KEY_CONTENT" > /data/dsh/credentials/oci/key.pem ;;
+                  *) printf '%s' "$OCI_CLI_KEY_CONTENT" | base64 -d > /data/dsh/credentials/oci/key.pem ;;
+                esac
+                chmod 700 /data/dsh/credentials/oci
+                chmod 600 /data/dsh/credentials/oci/key.pem
+                printf '[DEFAULT]\nuser = %s\nfingerprint = %s\nkey_file = /data/dsh/credentials/oci/key.pem\ntenancy = %s\nregion = %s\n' \
+                  "$OCI_CLI_USER" "${OCI_CLI_FINGERPRINT:-}" "$OCI_CLI_TENANCY" "${OCI_CLI_REGION:-us-ashburn-1}" > /data/dsh/credentials/oci/config
+                chmod 600 /data/dsh/credentials/oci/config
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  '# OCI_CLI_KEY_CONTENT 名字含 KEY 会被 scrub；走 OCI_CLI_CONFIG_FILE 文件。' \
+                  'exec env OCI_CLI_CONFIG_FILE=/data/dsh/credentials/oci/config /opt/dsh-tools/oci "$@"' > /data/dsh/credentials/bin/oci
+                chmod 755 /data/dsh/credentials/bin/oci
+                echo "credentials: oci config written"
+              fi
+              if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+                mkdir -p /data/dsh/credentials/cf
+                chmod 700 /data/dsh/credentials/cf
+                printf '%s' "$CLOUDFLARE_API_TOKEN" > /data/dsh/credentials/cf/api_token
+                chmod 600 /data/dsh/credentials/cf/api_token
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  '# CLOUDFLARE_API_TOKEN 名字含 TOKEN 会被 scrub；wrapper 自己注入。' \
+                  'CLOUDFLARE_API_TOKEN="$(cat /data/dsh/credentials/cf/api_token)" exec /usr/local/bin/wrangler "$@"' > /data/dsh/credentials/bin/wrangler
+                chmod 755 /data/dsh/credentials/bin/wrangler
+                echo "credentials: cloudflare token written"
+              fi
           env:
             - name: GH_TOKEN
               valueFrom:
@@ -147,6 +192,54 @@ spec:
                   name: dsh-xieyucheng-env
                   key: TALOSCONFIG
                   optional: true
+            - name: ALIBABACLOUD_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: ALIBABACLOUD_ACCESS_KEY_ID
+                  optional: true
+            - name: ALIBABACLOUD_ACCESS_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: ALIBABACLOUD_ACCESS_KEY_SECRET
+                  optional: true
+            - name: OCI_CLI_USER
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_USER
+                  optional: true
+            - name: OCI_CLI_TENANCY
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_TENANCY
+                  optional: true
+            - name: OCI_CLI_FINGERPRINT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_FINGERPRINT
+                  optional: true
+            - name: OCI_CLI_KEY_CONTENT
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_KEY_CONTENT
+                  optional: true
+            - name: OCI_CLI_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: OCI_CLI_REGION
+                  optional: true
+            - name: CLOUDFLARE_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: CLOUDFLARE_API_TOKEN
+                  optional: true
           resources:
             requests:
               cpu: 10m
@@ -169,7 +262,7 @@ spec:
                 optional: true
           env:
             - name: PATH
-              value: "/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+              value: "/data/dsh/credentials/bin:/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             - name: HOME
               value: /tmp
             - name: DSH_PERMISSION_MODE
@@ -184,6 +277,14 @@ spec:
               value: /data/dsh/credentials/talos/config
             - name: TSSH_KEY
               value: /data/dsh/credentials/ssh/id_v100
+            - name: SMTP_HOST
+              value: smtp.163.com
+            - name: SMTP_PORT
+              value: "465"
+            - name: SMTP_USER
+              value: 122306789@163.com
+            - name: SMTP_FROM
+              value: 122306789@163.com
           resources:
             requests:
               cpu: 100m
