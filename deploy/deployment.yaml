@@ -343,6 +343,8 @@ spec:
           # 只给主容器这一个能力，不切 privileged，也不加宿主设备。
           securityContext:
             allowPrivilegeEscalation: false
+            seccompProfile:
+              type: Unconfined
             capabilities:
               add: ["SYS_ADMIN"]
           env:
