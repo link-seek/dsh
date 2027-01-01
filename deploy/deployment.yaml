@@ -339,6 +339,12 @@ spec:
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
           image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:3b646a604b438611a6fd2b66803cc1cc2d61cb3453779f5100a9aa0e8b3f4599
           imagePullPolicy: IfNotPresent
+          # bwrap 要建 user namespace：Pod 内没有 CAP_SYS_ADMIN 会 EPERM（Talos 关掉了非特权 userns）。
+          # 只给主容器这一个能力，不切 privileged，不给宿主设备。
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add: ["SYS_ADMIN"]
           env:
             - name: POD_IP
               valueFrom:
@@ -377,28 +383,6 @@ spec:
               value: /workspace/.agents
             # 工具缓存放 /workspace；敏感 env 会被 DSH 子进程 scrub，
             # 所以 gh/ssh 读 credentials initContainer 落盘的文件。
-            # 记忆插件（cognee-memory）绑定：一个 DSH 实例服务一个人，身份写死在这里。
-            # Token 真值只在 Infisical / 集群 Secret；缺失时插件 fail-closed（日志 memory disabled）。
-            - name: COGNEE_DSH_IDENTITY
-              value: xieyucheng
-            - name: COGNEE_BASE_URL
-              value: http://cognee.cognee-trial.svc.cluster.local:8001
-            - name: COGNEE_BROKER_URL
-              value: http://cognee-token-broker.cognee-trial.svc.cluster.local:8787
-            - name: COGNEE_BROKER_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: dsh-xieyucheng-env
-                  key: COGNEE_BROKER_TOKEN
-                  optional: true
-            - name: COGNEE_CAPTURE_MODE
-              value: add
-            - name: COGNEE_IDLE_DEBOUNCE_MS
-              value: "60000"
-            - name: COGNEE_MIN_TRANSCRIPT_CHARS
-              value: "80"
-            - name: COGNEE_DEBUG
-              value: "1"
             - name: GH_CONFIG_DIR
               value: /data/dsh/credentials/gh
             - name: npm_config_cache
