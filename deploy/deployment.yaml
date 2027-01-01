@@ -169,6 +169,22 @@ spec:
                 chmod 755 /data/dsh/credentials/bin/wrangler
                 echo "credentials: cloudflare token written"
               fi
+              # hcloud(KooCLI) 首次运行要交互同意隐私声明；容器 HOME 每次重启重置，所以把
+              # “已同意”的配置落 PVC，wrapper 固定 HOME（AK/SK 走 HCLOUD_AK/SK env，名字没被 scrub）。
+              if [ -n "${HCLOUD_AK:-}" ]; then
+                mkdir -p /data/dsh/credentials/home/.hcloud
+                chmod 700 /data/dsh/credentials/home/.hcloud
+                printf '%s\n' '{"crypter":"","nonce":"","authEncrypt":"false","language":"en","offline":"false","agreePrivacy":"true","warning":"false","current":"default","profiles":[{"name":"default","mode":"AK"}]}' \
+                  > /data/dsh/credentials/home/.hcloud/config.json
+                chmod 600 /data/dsh/credentials/home/.hcloud/config.json
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  '# KooCLI 的隐私同意与 profile 在 $HOME/.hcloud；固定 HOME 到 PVC。' \
+                  'REAL="$(PATH=/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v hcloud)" || exit 127' \
+                  'HOME=/data/dsh/credentials/home exec "$REAL" "$@"' > /data/dsh/credentials/bin/hcloud
+                chmod 755 /data/dsh/credentials/bin/hcloud
+                echo "credentials: hcloud wrapper written"
+              fi
               # 只打印存在性，不打印值：便于排查 Infisical 里哪些 key 已同步。
               echo "credentials: presence gh=$([ -n "${GH_TOKEN:-}" ] && echo y || echo n) ssh=$([ -n "${V100_SSH_KEY:-}" ] && echo y || echo n) kube=$([ -n "${KUBECONFIG_SRC:-}" ] && echo y || echo n) talos=$([ -n "${TALOSCONFIG_SRC:-}" ] && echo y || echo n) aliyun=$([ -n "${ALIBABACLOUD_ACCESS_KEY_ID:-}" ] && echo y || echo n) oci_user=$([ -n "${OCI_CLI_USER:-}" ] && echo y || echo n) oci_key=$([ -n "${OCI_CLI_KEY_CONTENT:-}" ] && echo y || echo n) cf=$([ -n "${CLOUDFLARE_API_TOKEN:-}" ] && echo y || echo n) deepseek=$([ -n "${DEEPSEEK_API_KEY:-}" ] && echo y || echo n) smtp=$([ -n "${SMTP_PASS:-}" ] && echo y || echo n)"
           env:
@@ -241,6 +257,18 @@ spec:
                 secretKeyRef:
                   name: dsh-xieyucheng-env
                   key: SMTP_PASS
+                  optional: true
+            - name: HCLOUD_AK
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: HCLOUD_AK
+                  optional: true
+            - name: HCLOUD_SK
+              valueFrom:
+                secretKeyRef:
+                  name: dsh-xieyucheng-env
+                  key: HCLOUD_SK
                   optional: true
           resources:
             requests:
