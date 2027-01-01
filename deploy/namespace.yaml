@@ -5,6 +5,12 @@ metadata:
   labels:
     app.kubernetes.io/part-of: dsh
     app.kubernetes.io/instance: dsh-xieyucheng
+    # 集群默认 PSS=baseline，bwrap 建 user namespace 需要 CAP_SYS_ADMIN；
+    # 只对本 namespace 放开到 privileged（唯一代价范围就是 DSH 自己这个 ns）。
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
 ---
 apiVersion: v1
 kind: ServiceAccount
