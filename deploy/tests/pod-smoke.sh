@@ -139,13 +139,26 @@ if [ -n "${BROWSER_CDP_URL:-}" ]; then
 else
   warn "BROWSER_CDP_URL not set; agent-browser will not connect"
 fi
-for k in KUBECONFIG TALOSCONFIG TSSH_KEY; do
-  if [ -n "$(printenv "$k" 2>/dev/null || true)" ]; then
-    echo "$k set"
+for k in KUBECONFIG TALOSCONFIG; do
+  path="$(printenv "$k" 2>/dev/null || true)"
+  if [ -n "$path" ] && [ -s "$path" ]; then
+    echo "$k file ok ($path)"
   else
-    warn "$k not set"
+    warn "$k missing or empty (Infisical KUBECONFIG/TALOSCONFIG not synced yet?)"
   fi
 done
+if [ -n "${KUBECONFIG:-}" ] && [ -s "${KUBECONFIG:-}" ]; then
+  if kubectl --kubeconfig "$KUBECONFIG" get nodes --request-timeout=8s >/tmp/dsh-nodes.txt 2>&1; then
+    echo "kubectl cluster OK ($(grep -c ' Ready ' /tmp/dsh-nodes.txt) nodes)"
+  else
+    warn "kubectl cluster probe failed: $(tail -1 /tmp/dsh-nodes.txt)"
+  fi
+  rm -f /tmp/dsh-nodes.txt
+fi
+if [ -n "${TALOSCONFIG:-}" ] && [ -s "${TALOSCONFIG:-}" ]; then
+  talosctl --talosconfig "$TALOSCONFIG" config info 2>/tmp/dsh-talos.txt | sed 's/^/talos: /' || warn "talosctl config info failed: $(tail -1 /tmp/dsh-talos.txt)"
+  rm -f /tmp/dsh-talos.txt
+fi
 
 echo "== egress =="
 for u in https://github.com https://registry.npmjs.org https://api.deepseek.com; do
