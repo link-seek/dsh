@@ -131,7 +131,8 @@ spec:
                 printf '%s\n' \
                   '#!/bin/sh' \
                   '# aliyun 只读 ~/.aliyun/config.json；DSH scrub 让 env 方案无效，wrapper 换 HOME。' \
-                  'HOME=/data/dsh/credentials/home exec /opt/dsh-tools/aliyun "$@"' > /data/dsh/credentials/bin/aliyun
+                  'REAL="$(PATH=/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v aliyun)" || exit 127' \
+                  'HOME=/data/dsh/credentials/home exec "$REAL" "$@"' > /data/dsh/credentials/bin/aliyun
                 chmod 755 /data/dsh/credentials/bin/aliyun
                 echo "credentials: aliyun config written"
               fi
@@ -149,7 +150,8 @@ spec:
                 printf '%s\n' \
                   '#!/bin/sh' \
                   '# OCI_CLI_KEY_CONTENT 名字含 KEY 会被 scrub；走 OCI_CLI_CONFIG_FILE 文件。' \
-                  'exec env OCI_CLI_CONFIG_FILE=/data/dsh/credentials/oci/config /opt/dsh-tools/oci "$@"' > /data/dsh/credentials/bin/oci
+                  'REAL="$(PATH=/opt/dsh-tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin command -v oci)" || exit 127' \
+                  'exec env OCI_CLI_CONFIG_FILE=/data/dsh/credentials/oci/config "$REAL" "$@"' > /data/dsh/credentials/bin/oci
                 chmod 755 /data/dsh/credentials/bin/oci
                 echo "credentials: oci config written"
               fi
