@@ -76,7 +76,7 @@ spec:
         # dsh-subprocess-local 会丢弃 *TOKEN*/*KEY*/*SECRET*/*PASSWORD* 变量，
         # 所以 gh/kubectl/talosctl/ssh 不能靠 env，必须读文件。
         - name: credentials
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:7aeb21c135134e0034798ba4d3bde11425762485a15031003e6a0b2bcf4f0ee3
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:79cc1272c1e8244cb0293eb45e42fec863c90f3db299c076f2cd0a76619636b7
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
@@ -286,7 +286,7 @@ spec:
         # 部署后逐工具冒烟：和 OpenCode 的 goss/fine-test 同思路，
         # 用同一份 tests/pod-smoke.sh；凭据/egress 只 WARN，工具/bwrap 硬失败。
         - name: tools-smoke
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:7aeb21c135134e0034798ba4d3bde11425762485a15031003e6a0b2bcf4f0ee3
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:79cc1272c1e8244cb0293eb45e42fec863c90f3db299c076f2cd0a76619636b7
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c", "sh /opt/dsh-tests/pod-smoke.sh"]
           envFrom:
@@ -337,7 +337,7 @@ spec:
       containers:
         - name: dsh
           # digest pin：0.4.0-rc.2 + 日常工具链，见 link-seek/dsh build workflow；升级=改 digest 发 PR。
-          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:7aeb21c135134e0034798ba4d3bde11425762485a15031003e6a0b2bcf4f0ee3
+          image: swr.cn-north-9.myhuaweicloud.com/link-seek/dsh@sha256:79cc1272c1e8244cb0293eb45e42fec863c90f3db299c076f2cd0a76619636b7
           imagePullPolicy: IfNotPresent
           # bwrap 要建 user namespace：Pod 内没有 CAP_SYS_ADMIN 会 EPERM（Talos 关掉了非特权 userns）。
           # 只给主容器这一个能力，不切 privileged，也不加宿主设备。
@@ -403,6 +403,12 @@ spec:
               value: add
             - name: COGNEE_IDLE_DEBOUNCE_MS
               value: "60000"
+            # 一轮任务只记一次（2027-01-02，cognee-memory 0.6.5）：
+            # 等 agent 静默满 5 分钟且无后台 job 才捕获 QA；不再每个 tool call 记 trace。
+            - name: COGNEE_IDLE_SETTLE_MS
+              value: "300000"
+            - name: COGNEE_CAPTURE_TRACE
+              value: "false"
             - name: COGNEE_MIN_TRANSCRIPT_CHARS
               value: "80"
             - name: COGNEE_DEBUG
