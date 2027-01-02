@@ -19,7 +19,7 @@ ARG AGENT_BROWSER_VERSION=0.45.0
 ARG PPTXGENJS_VERSION=4.0.1
 # 记忆插件：link-seek/opencode-cognee 的 tag（共享 core 的 DSH adapter）。
 # 构建期取 tag 源码并转译成纯 JS（Node 拒绝在 node_modules 下剥 TS 类型）。
-ARG OPENCODE_COGNEE_VERSION=0.6.3
+ARG OPENCODE_COGNEE_VERSION=0.6.4
 ARG TYPESCRIPT_VERSION=5.9.3
 
 USER root
