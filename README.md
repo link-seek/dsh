@@ -51,7 +51,7 @@ OCI_CLI_USER OCI_CLI_TENANCY OCI_CLI_FINGERPRINT OCI_CLI_KEY_CONTENT OCI_CLI_REG
 
 ## 长期记忆（cognee-memory）
 
-DSH 侧复用 `link-seek/opencode-cognee` 的共享 core，只加一个 adapter：
+DSH 侧复用 `link-seek/cognee-memory` 的共享 core，只加一个 adapter：
 
 - 构建期按 `ARG OPENCODE_COGNEE_VERSION` 取该仓 tag 源码，`scripts/build-dsh-bundle.mjs` 转译成纯 JS（Node 拒绝在 `node_modules` 下剥 TS 类型），落到镜像 `/opt/dsh-cognee`；构建期 import 冒烟 + 断言 bundle 里没有残留 `.ts`。
 - entrypoint 每次启动把 `/opt/dsh-cognee` 同步到 `$DSH_HOME/node_modules/@linkseek/dsh-cognee-memory`（PVC 侧，镜像即版本源）。

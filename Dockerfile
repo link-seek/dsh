@@ -17,9 +17,9 @@ ARG CERTIFI_VERSION=2026.11.20
 ARG WRANGLER_VERSION=4.169.1
 ARG AGENT_BROWSER_VERSION=0.45.0
 ARG PPTXGENJS_VERSION=4.0.1
-# 记忆插件：link-seek/opencode-cognee 的 tag（共享 core 的 DSH adapter）。
+# 记忆插件：link-seek/cognee-memory 的 tag（共享 core 的 DSH adapter）。
 # 构建期取 tag 源码并转译成纯 JS（Node 拒绝在 node_modules 下剥 TS 类型）。
-ARG OPENCODE_COGNEE_VERSION=0.6.4
+ARG OPENCODE_COGNEE_VERSION=0.6.5
 ARG TYPESCRIPT_VERSION=5.9.3
 
 USER root
@@ -103,9 +103,9 @@ RUN set -eux; \
 # 只装 tag 源码、不装 npm 包；转译脚本需要 typescript，用 --no-save 装到构建目录，构建后清掉。
 RUN set -eux; \
     curl -fsSL -o /tmp/cognee.tgz \
-      "https://github.com/link-seek/opencode-cognee/archive/refs/tags/v${OPENCODE_COGNEE_VERSION}.tar.gz"; \
+      "https://github.com/link-seek/cognee-memory/archive/refs/tags/v${OPENCODE_COGNEE_VERSION}.tar.gz"; \
     tar -xzf /tmp/cognee.tgz -C /tmp; \
-    cd "/tmp/opencode-cognee-${OPENCODE_COGNEE_VERSION}"; \
+    cd "/tmp/cognee-memory-${OPENCODE_COGNEE_VERSION}"; \
     npm install --no-save --no-audit --no-fund "typescript@${TYPESCRIPT_VERSION}" >/dev/null; \
     node scripts/build-dsh-bundle.mjs; \
     mkdir -p /opt/dsh-cognee; \
@@ -114,7 +114,7 @@ RUN set -eux; \
     node -e "import('/opt/dsh-cognee/adapters/dsh/index.js').then((m) => { if (typeof m.apply !== 'function') throw new Error('missing apply'); console.log('dsh-cognee-ok') })"; \
     test -f /opt/dsh-cognee/cordis.patch.yml; \
     ! find /opt/dsh-cognee -name '*.ts' | grep -q .; \
-    rm -rf /tmp/cognee.tgz "/tmp/opencode-cognee-${OPENCODE_COGNEE_VERSION}" /opt/dsh-cognee/node_modules
+    rm -rf /tmp/cognee.tgz "/tmp/cognee-memory-${OPENCODE_COGNEE_VERSION}" /opt/dsh-cognee/node_modules
 
 COPY config/cordis.patch.yml /etc/dsh/cordis.patch.yml
 COPY config/ssh_config /etc/dsh/ssh_config
