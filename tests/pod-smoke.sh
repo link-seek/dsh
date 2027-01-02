@@ -161,7 +161,7 @@ if [ -n "${TALOSCONFIG:-}" ] && [ -s "${TALOSCONFIG:-}" ]; then
 fi
 
 echo "== cognee memory bundle =="
-# 记忆插件烘在 /opt/dsh-cognee（link-seek/opencode-cognee 的 DSH adapter，构建期转译成纯 JS）。
+# 记忆插件烘在 /opt/dsh-cognee（link-seek/cognee-memory 的 DSH adapter，构建期转译成纯 JS）。
 # 缺包/有残留 .ts 都算硬失败：那说明镜像构建期的检查被绕过了。
 if [ -d /opt/dsh-cognee ]; then
   [ -f /opt/dsh-cognee/adapters/dsh/index.js ] || fail "cognee bundle missing adapters/dsh/index.js"
